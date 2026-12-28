@@ -34,3 +34,9 @@ frontend/_*.png
 frontend/_*.mjs
 data/_*.csv
 **/audit_narrative.pdf
+
+# local planning notes
+.planning/
+CLAUDE.md
+.claude/
+tasks/*.md
