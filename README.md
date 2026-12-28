@@ -3,7 +3,7 @@
 
 🎬 **Demo video:** https://app.trupeer.ai/view/5U2nTdaab/asset-guard-ai-user-manual
 
-A 4-agent system that rescues corrupted manufacturing data and produces a
+A 5-agent system that rescues corrupted manufacturing data and produces a
 signed-ready, plain-English audit narrative — operable by a compliance officer
 who has never opened a database.
 
@@ -40,16 +40,16 @@ Open `frontend/index.html` directly in your browser (no build step — CDN React
 
 ### 5. Run the demo
 - Drag `data/sample.csv` into the upload zone
-- The audit runs automatically — watch the 4 agents fire in sequence
+- The audit runs automatically — watch the 5 agents fire in sequence
 - Review the ranked findings table (click any row to expand the reason)
 - Click **Download Audit Narrative PDF**
 
 ## Architecture
 
 ```
-CSV ─► Scout ─► Ranker ─► Fixer ─► Narrator ─► PDF
+CSV ─► Scout ─► Ranker ─► Fixer ─► Narrator ─► Counsel ─► PDF
         │         │         │          │
-        └─────── Cognee shared memory ─┘
+        └────── shared in-process memory ─┘
         (each agent writes its output; the next reads it before acting)
 ```
 
@@ -70,23 +70,28 @@ CSV ─► Scout ─► Ranker ─► Fixer ─► Narrator ─► PDF
   conflicts) — each with a logged reason — and emits a corrected CSV.
 - **Agent 4 — Narrator** reads the full pipeline memory and writes a 6-section
   audit narrative, rendered to a professional PDF with reportlab.
+- **Agent 5 — Compliance Counsel** runs after the Narrator and adds a regulatory
+  profile for the facilities in the dataset: from Geodo when a `GEODO_API_KEY`
+  is set, otherwise a simulated profile labelled `source="ai_fallback"`.
 
-**Memory layer:** Cognee is the handoff bus — every agent writes its structured
-output and the next agent reads it before acting (see `memory/cognee_store.py`:
-`write_memory` calls `cognee.add()` when a `COGNEE_API_KEY` is configured). By
-design, if the key/SDK is unavailable the same read/write API transparently
-mirrors into an in-process store, so the handoff contract is identical and the
-pipeline never breaks during a live demo. To run against the real Cognee cloud,
-`pip install cognee` and set `COGNEE_API_KEY` in `backend/.env`.
+**Memory layer:** the handoff bus is an in-process store — every agent writes
+its structured output and the next agent reads it before acting (see
+`memory/cognee_store.py`). When a `COGNEE_API_KEY` is configured, `write_memory`
+also calls `cognee.add()`, but nothing is read back from Cognee: `read_memory`
+and `read_all_memory` only ever read the in-process store. Cognee is therefore a
+write-only mirror today; the pipeline behaves the same with or without it. To
+enable the mirror, `pip install cognee` and set `COGNEE_API_KEY` in
+`backend/.env`.
 
 ## Mandatory tools used
-- **Cognee** — shared memory layer between all 4 agents (real read/write handoffs)
+- **Cognee** — agent outputs are written to it when a key is set (write-only; handoffs read the in-process store)
 - **Trupeer** — demo video (see submission)
-- **Geodo** — regulatory entity research by the Domain Expert
+- **Geodo** — regulatory entity research by the Compliance Counsel agent (when `GEODO_API_KEY` is set; simulated otherwise)
 
 ## Judging criteria met
-1. **Multi-agent system** — 4 specialized agents with real Cognee handoffs; each
-   reads upstream memory before acting and writes its output after.
+1. **Multi-agent system** — 5 specialized agents handing off through a shared
+   in-process memory store (mirrored to Cognee when configured); each downstream
+   agent reads upstream memory before acting and writes its output after.
 2. **Solves a real data-rescue problem** — duplicates, unit conflicts,
    outliers, missing data, and compliance contradictions in factory data.
 3. **Usable by a non-technical end user** — drag a CSV, one automatic run,
